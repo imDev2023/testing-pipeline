@@ -1,14 +1,15 @@
-// The UBC launch demo's instructions (demo/ubc-launch.ts, #412, #456) against Pipeline UBC 1.4's published
-// layout (pipeline-ubc aa953c9, README "Launching" and "Graduating"; programs/bonding-curve/src/lib.rs,
-// `InitMarket` and `Graduate`), which devnet runs since slot 534,732,388. The demo's devnet and local runs
+// The UBC launch demo's instructions (demo/ubc-launch.ts, #412, #456, #471) against Pipeline UBC 1.5's
+// published layout (pipeline-ubc 9182bd2, README "Launching" and "Graduating"; programs/bonding-curve/src/lib.rs,
+// `InitMarket` and `Graduate`, unchanged since 1.4), which devnet runs since slot 537,795,951. The demo's devnet and local runs
 // check the same against the program itself. `pnpm --filter terminal-e2e test`.
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { marketPda, strategyPda } from "@pipeline-sol/sdk";
 import { AccountRole, address, generateKeyPairSigner, getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
-import { BUY_WALL_TARGET, EXAMPLE_POOL, EXAMPLE_POOL_TARGET, graduateInstructions, launchInstruction, LENDING_TARGET, TAX_AMM_TARGET, UBC } from "../demo/ubc-launch.ts";
+import { BUY_WALL_TARGET, curveFields, EXAMPLE_POOL, EXAMPLE_POOL_TARGET, graduateInstructions, launchInstruction, LENDING_TARGET, TAX_AMM_TARGET, UBC } from "../demo/ubc-launch.ts";
 
-describe("the UBC launch demo's instructions (UBC 1.4)", () => {
+describe("the UBC launch demo's instructions (UBC 1.5, as 1.4)", () => {
   it("passes the graduation target and its router registration as the launch's last two setup accounts, read-only", async () => {
     const creator = await generateKeyPairSigner();
     const mint = await generateKeyPairSigner();
@@ -97,4 +98,38 @@ describe("the UBC launch demo's instructions (UBC 1.4)", () => {
       assert.deepEqual(accounts.slice(20, 20 + seeded.accounts.length), seeded.accounts);
     });
   }
+});
+
+describe("the UBC launch demo's reading of a curve account (UBC 1.5, #471)", () => {
+  const recorded = (file: string, market: string) => {
+    const fixtures = JSON.parse(readFileSync(new URL(`../../../packages/terminal-indexer/test/fixtures/${file}.json`, import.meta.url), "utf8")) as { markets: Record<string, { data: string }> };
+    return Uint8Array.from(Buffer.from(fixtures.markets[market]!.data, "base64"));
+  };
+
+  it("takes 1.5's layout from its prefix, every field one byte past 1.4's, as devnet's curve records them", () => {
+    // Refunding since its first redemption, which fixed 0.0792 SOL over every token it sold.
+    const curve = curveFields(recorded("launch-states-1.5", "3gsnv1uZhdqwn6m9EAPrx7TujdBNaNFQTQVNoLv5kgGb"));
+    assert.deepEqual(curve, {
+      layout: "1.5",
+      status: 4,
+      threshold: 200_000_000n,
+      sold: 487_537_688_442_210n,
+      raised: 79_200_000n,
+      creatorFees: curve.creatorFees,
+      launchFees: curve.launchFees,
+      refund: { quote: 79_200_000n, tokens: 487_537_688_442_210n, redeemed: 487_537_688_442_210n },
+    });
+  });
+
+  it("still reads 1.4's layout, which 1.5 refuses, at its own offsets", () => {
+    const curve = curveFields(recorded("launch-states", "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS"));
+    assert.equal(curve.layout, "1.4");
+    assert.deepEqual([curve.status, curve.threshold, curve.raised], [4, 200_000_000n, 79_200_000n]);
+  });
+
+  it("refuses an account of neither layout, rather than reading a guess", () => {
+    const data = recorded("launch-states-1.5", "3gsnv1uZhdqwn6m9EAPrx7TujdBNaNFQTQVNoLv5kgGb");
+    data[8] = 2;
+    assert.throws(() => curveFields(data), /not a Pipeline UBC curve this script knows/);
+  });
 });

@@ -2,8 +2,8 @@
 // docs/spec/pipescope-launches.md): an existing token's launch cancelled before it opened, and curves
 // whose refund is fixed by their first redemption. Beside ./ubc-launch.ts, whose launches and buys these
 // are, every transaction built from UBC's published source at the version devnet runs (pipeline-ubc
-// aa953c9, version 1.4, live since slot 534,732,388; README "Cancelling a launch that hasn't opened",
-// "Refunds"). Aviary sends none of these: UBC's metadata is unreachable, so it has no forms for it.
+// 9182bd2, version 1.5, live since slot 537,795,951, which keeps 1.4's instructions; README "Cancelling a
+// launch that hasn't opened", "Refunds"). Aviary sends none of these: UBC's metadata is unreachable, so it has no forms for it.
 //
 //   node tests/terminal-e2e/demo/ubc-refunds.ts create-existing [--threshold 0.03] [--deadline 0]    # a new SPL token with its supply minted and its mint authority gone, launched and half funded
 //   node tests/terminal-e2e/demo/ubc-refunds.ts cancel --market <address>    # as its leftover recipient
@@ -32,7 +32,7 @@ import {
 } from "@solana-program/token";
 import { TOKEN_2022_PROGRAM_ADDRESS } from "@solana-program/token-2022";
 import { AccountRole, address, createSolanaRpc, generateKeyPairSigner, getAddressEncoder, getBase64Encoder, getProgramDerivedAddress, getU64Encoder, type AccountMeta, type AccountSignerMeta, type Address, type Instruction, type KeyPairSigner } from "@solana/kit";
-import { ATA_PROGRAM, createLaunch, demoKey, EXAMPLE_POOL, launchTerms, readMarket, send, TOTAL_SUPPLY, UBC, withSigner, WSOL, type LaunchAccounts, type LaunchParams, type Rpc } from "./ubc-launch.ts";
+import { ATA_PROGRAM, createLaunch, curveFields, demoKey, EXAMPLE_POOL, launchTerms, readMarket, send, TOTAL_SUPPLY, UBC, withSigner, WSOL, type LaunchAccounts, type LaunchParams, type Rpc } from "./ubc-launch.ts";
 
 const encoder = getAddressEncoder();
 const u64 = (n: bigint) => getU64Encoder().encode(n);
@@ -61,7 +61,7 @@ export const fundInstruction = (funder: KeyPairSigner, at: LaunchAccounts, { fro
   data: call("fund_curve", u64(amount)),
 });
 
-/** `cancel_launch` (since UBC 1.4): the leftover recipient takes every deposit of a launch that has not opened, and the curve is cancelled for good. */
+/** `cancel_launch` (since UBC 1.4): the leftover recipient takes every deposit of a launch that has not opened, or since 1.5 one past its deadline that sold nothing, and the curve is cancelled for good. */
 export const cancelInstruction = (recipient: KeyPairSigner, at: LaunchAccounts, { destination, tokenProgram }: { destination: Address; tokenProgram: Address }): Instruction => ({
   programAddress: UBC,
   accounts: [signs(recipient), w(at.curve), ro(at.token), w(at.tokenVault), w(destination), ro(tokenProgram)],
@@ -79,7 +79,7 @@ export const redeemInstruction = (
   data: call("redeem", u64(amount)),
 });
 
-/** `claim_creator_fees`: pays the fee recipient its curve fees and, since 1.4, a curve's launch fees and gifts once its deadline has passed. */
+/** `claim_creator_fees`: pays the fee recipient its curve fees and, once a curve is past its deadline or cancelled, the gifts in it (since 1.5 never its launch fees, which then stay in the curve). */
 const claimFeesInstruction = (recipient: KeyPairSigner, at: LaunchAccounts, destination: Address): Instruction => ({
   programAddress: UBC,
   accounts: [signs(recipient), w(at.curve), ro(at.quote), w(at.quoteVault), w(destination), ro(TOKEN_PROGRAM_ADDRESS)],
@@ -147,23 +147,13 @@ export async function claimFees(rpc: Rpc, signer: KeyPairSigner, market: Address
   return send(rpc, signer, [getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: destination, owner: signer.address, mint: at.quote }), claimFeesInstruction(signer, at, destination)]);
 }
 
-/** What the curve's account says of its raise, fees and refund (`Curve`, at its offsets in pipeline-ubc aa953c9), and what its quote vault holds. */
+/** What the curve's account says of its raise, fees and refund (`curveFields`, by its layout), and what its quote vault holds. */
 export async function refundState(rpc: Rpc, market: Address) {
   const at = await launchAccounts(rpc, market);
   const { value } = await rpc.getMultipleAccounts([at.curve, at.quoteVault], { encoding: "base64", commitment: "confirmed" }).send();
   const [curve, vault] = value.map((a) => new Uint8Array(getBase64Encoder().encode(a!.data[0])));
-  const view = new DataView(curve!.buffer, curve!.byteOffset);
-  const after = 538 + view.getUint32(534, true);
-  const at64 = (offset: number) => view.getBigUint64(offset, true);
-  return {
-    status: curve![8]!,
-    sold: at64(306),
-    raised: at64(314),
-    creatorFees: at64(330),
-    launchFees: at64(338),
-    refund: { quote: at64(after + 162), tokens: at64(after + 170), redeemed: at64(after + 178) },
-    quoteVault: new DataView(vault!.buffer, vault!.byteOffset).getBigUint64(64, true),
-  };
+  const { layout: _layout, threshold: _threshold, ...fields } = curveFields(curve!);
+  return { ...fields, quoteVault: new DataView(vault!.buffer, vault!.byteOffset).getBigUint64(64, true) };
 }
 
 async function main() {
