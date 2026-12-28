@@ -3780,11 +3780,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-238: Which curves Aviary reads
 
 - Question: Which curve strategies' launches does Aviary read, and what does it show of the others?
-- Answer: Pipeline UBC 1.2 (`1b566a5`), 1.3 (`ec69344`) and 1.4 (`aa953c9`, live on devnet since 2026-12-19), whose curve account is 1.2's unchanged but for 1.4's cancelled status, the launch curve (`f143081`), the perp-backed curve (`2ceae74`) and the gacha curve (`da71491`), each from its published source and checked against its account's discriminator and size, so a curve another version wrote shows no progress; PipeUp Launchpad, whose source is not published, shows why it cannot be read; Sniper Tax Launch has no curve, so no launch progress.
-- Alternatives: The earlier default: the same, with Pipeline UBC 1.2 and 1.3; before it, with Pipeline UBC 1.2 alone; only Pipeline UBC; reading PipeUp's curve from its vaults and its metadata's figures, which would be a guess.
+- Answer: Pipeline UBC 1.5 (`9182bd2`, live on devnet since 2026-12-27), whose curve account starts with a 9-byte prefix (its discriminator, then the layout's version) and holds 1.4's fields one byte later, and the layout 1.2 (`1b566a5`) wrote and 1.3 (`ec69344`) and 1.4 (`aa953c9`) kept, whose curves 1.5 refuses and Aviary reads as stranded (`PIPESCOPE-346`); the launch curve (`f143081`), the perp-backed curve (`2ceae74`) and the gacha curve (`da71491`); each from its published source and checked against its account's discriminator and size, so a curve another version wrote shows no progress; PipeUp Launchpad, whose source is not published, shows why it cannot be read; Sniper Tax Launch has no curve, so no launch progress.
+- Alternatives: The earlier default: the same, with Pipeline UBC 1.2, 1.3 and 1.4 as the version devnet ran; before it, with 1.2 and 1.3, and before that 1.2 alone; only Pipeline UBC; reading PipeUp's curve from its vaults and its metadata's figures, which would be a guess; dropping 1.4's layout once 1.5 refused it, which would hide where its curves were left.
 - Specified in: [`docs/spec/pipescope-launches.md`, Which curves Aviary reads](spec/pipescope-launches.md#which-curves-aviary-reads)
 - Changes by: build-time constant
-- Status: changed 2026-12-19
+- Status: changed 2026-12-28
 - Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
 
 ### PIPESCOPE-239: How a launch's stage is shown
@@ -3800,11 +3800,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-240: A refunding launch's rate and how to claim
 
 - Question: What does Aviary show of a refunding UBC launch's refund?
-- Answer: Its rate per token, said as fixed by the first redemption or, before it, as what a redemption would fix now over the tokens sold (the quote raised after a deadline, or after a missed graduation the quote vault less the creator's unclaimed fees, as UBC 1.4's `redeem` fixes it), what has been redeemed, and how to claim in words: a holder calls the curve program's `redeem`; Aviary offers no form for it, since Pipeline UBC publishes no metadata to build one from.
-- Alternatives: The earlier default: the same, with the quote vault less the creator's unclaimed fees in both cases, as UBC 1.3 fixed it; A Redeem form of Aviary's own for UBC, built from its source rather than its metadata; no rate until the first redemption fixes it.
+- Answer: Its rate per token, said as fixed by the first redemption or, before it, as what a redemption would fix now over the tokens sold (the quote raised after a deadline, where gifts go to the fee recipient and, since UBC 1.5, launch fees stay in the curve for good; or after a missed graduation the quote vault less the creator's unclaimed fees, as UBC 1.5's `redeem` fixes it), what has been redeemed, and how to claim in words: a holder calls the curve program's `redeem`; Aviary offers no form for it, since Pipeline UBC publishes no metadata to build one from. A stranded curve shows no rate a redemption would fix, since none can, only what its account records.
+- Alternatives: The earlier default: the same rate, saying launch fees went to the fee recipient after a deadline, as UBC 1.4 paid them; before it, the quote vault less the creator's unclaimed fees in both cases, as UBC 1.3 fixed it; A Redeem form of Aviary's own for UBC, built from its source rather than its metadata; no rate until the first redemption fixes it.
 - Specified in: [`docs/spec/pipescope-launches.md`, On the market page](spec/pipescope-launches.md#on-the-market-page)
 - Changes by: spec only
-- Status: changed 2026-12-19
+- Status: changed 2026-12-28
 - Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
 
 ### PIPESCOPE-241: The indexer's memory across evictions
@@ -4748,12 +4748,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### PIPESCOPE-335: Which version a curve's source link names
 
-- Question: Pipeline UBC 1.3 and 1.4 keep 1.2's curve account, so a curve on the Launch tab may have been written by any of them. Which version does its source link name?
-- Answer: The version devnet runs, 1.4 (`aa953c9`) since 2026-12-19, for every Pipeline UBC curve, since that version reads them all. The link moves when an upgrade goes live and this reading has been checked against it.
-- Alternatives: The earlier default: the same rule, when devnet ran 1.3 (`ec69344`); The version that wrote each curve, worked out from its creation slot against the upgrade's, since the account records no version; a link to each version.
+- Question: A Pipeline UBC curve on the Launch tab may have been written by any of its versions. Which version does its source link name?
+- Answer: The version devnet runs, 1.5 (`9182bd2`) since 2026-12-27, for every curve it reads; for a stranded curve, which 1.5 refuses, 1.4 (`aa953c9`), the last version that read it. The link moves when an upgrade goes live and this reading has been checked against it.
+- Alternatives: The earlier default: the version devnet ran, 1.4 since 2026-12-19 and 1.3 before it, for every curve, since each read them all; The version that wrote each curve, worked out from its creation slot against the upgrade's; a link to each version.
 - Specified in: [`docs/spec/pipescope-launches.md`, Which curves Aviary reads](spec/pipescope-launches.md#which-curves-aviary-reads)
 - Changes by: spec only
-- Status: changed 2026-12-19
+- Status: changed 2026-12-28
 - Decided: 2026-12-16 in [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414)
 
 ### PIPESCOPE-336: How the pages load their fonts
@@ -4855,6 +4855,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: changed 2026-12-24
 - Decided: 2026-12-24 in [Devnet's Pipeline router no longer matches the pin](https://github.com/imDev2023/testing-pipeline/issues/464)
+
+### PIPESCOPE-346: A stranded launch
+
+- Question: Since version 1.5, Pipeline UBC refuses every curve that 1.4 and earlier wrote, which can then no longer be bought, sold, graduated or redeemed; how does Aviary show such a launch?
+- Answer: Read from its own layout and marked stranded (`stranded` in `market_launches` and in the API's launch answers), at the stage its account last recorded, never coming to refund; its chip and Launch tab say "Stranded" in place of the stage, with why, unless it graduated or was cancelled; its Launch tab keeps its figures with no deadline, stages, example buys or rate a redemption would fix, and says nobody can redeem any more; a panel saying it cannot be traded in the trade box's place; out of the feed's near graduation and refunding filters, kept by its graduated filter; and no trade button on its Telegram card, which says why.
+- Alternatives: Showing it as unreadable, like a curve of a layout Aviary never read, which would hide the figures holders were left with; a stage of its own, which the web app deployed before it would refuse on a whole page; leaving it to Canary's stranded result alone, which comes only once Canary has run the new version on the market; showing the refund rate 1.4 would have paid, which no instruction can pay any more.
+- Specified in: [`docs/spec/pipescope-launches.md`, Stages](spec/pipescope-launches.md#stages)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-28 in [Aviary on Pipeline UBC 1.5: its versioned curve layout, the launch demo and the card](https://github.com/imDev2023/testing-pipeline/issues/471)
 
 ## Canary checks (CANARY)
 
@@ -9835,6 +9845,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-336` and the 2026-12-16 change to `PIPESCOPE-103`: set by the session of [Aviary: text moves when the web fonts arrive](https://github.com/imDev2023/testing-pipeline/issues/424) from the ways on the ticket named for it to choose with the owner, and not yet put to the owner, so they are that session's defaults.
 - `PIPESCOPE-342` and `PIPESCOPE-343`: set by the session of [Aviary: the API page's Canary example names the tax AMM's version from before #409's upgrade](https://github.com/imDev2023/testing-pipeline/issues/440) while fixing it, and not yet put to the owner, so they are that session's defaults.
 - `PIPESCOPE-344`: set by the session of [Aviary: Pipeline UBC 1.4's cancelled launches, its refund after a deadline, and its card](https://github.com/imDev2023/testing-pipeline/issues/457) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-346`: set by the session of [Aviary on Pipeline UBC 1.5: its versioned curve layout, the launch demo and the card](https://github.com/imDev2023/testing-pipeline/issues/471) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
 - The 2026-12-16 changes to `LENDING-101` and `LENDING-103` for removals: set by the session of [Lending AMM release gate: replay removals of liquidity too](https://github.com/imDev2023/testing-pipeline/issues/448) while building, the ticket naming the steps and the session choosing the deposit's size, the split, where in the replay they run and the checks of what each step moved, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `BAR-53`: set by the session of [Verified builds remove their own solana-verify containers, even when interrupted](https://github.com/imDev2023/testing-pipeline/issues/444) while building, the ticket naming the rule (a run's containers found by its build folder, never by image) and the session choosing the rest, and not yet put to the owner, so it is that session's default until the owner has been asked.
 - `BAR-54`: set by the session of [CI pulls its images from a mirror, not Docker Hub](https://github.com/imDev2023/testing-pipeline/issues/450) while building, the ticket naming the mirror and the check and the session choosing the rest, and not yet put to the owner, so it is that session's default until the owner has been asked.
