@@ -95,8 +95,8 @@ describe("the buy wall AMM's card", () => {
 const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
 const GRADUATION_POOL = "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD";
 const EXAMPLE_POOL = "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx";
-/** pipeline-ubc at version 1.4, which devnet runs since its upgrade of 19 Dec 2026 (#457). */
-const UBC_COMMIT = "aa953c94e71491d6431263c6dbc7b408f08a749a";
+/** pipeline-ubc at version 1.5, which devnet runs since its upgrade of 27 Dec 2026 (#471). */
+const UBC_COMMIT = "9182bd2ab76298ca2f50d6f26e82dfce0bf84450";
 /** pipeline-ubc at version 1.3, which the two pools' cards were checked against on 16 Dec 2026 (#414). */
 const UBC_13_COMMIT = "ec693445a06dc924f9835a67b8a9d9493df97a2b";
 /** Pipeline's repository at 0.5.1, whose example pool answers `pipeline_check_seed` as devnet's does since 14 Dec 2026. */
@@ -124,7 +124,7 @@ const citesTx = (card: { sources: readonly { href: string }[] }, start: string) 
 // MetalLegBob's universal bonding curve, its graduation pool and Pipeline's example pool (#253): the
 // curve's source is public (pipeline-ubc), so its card states the rules of the version devnet runs from
 // its README and code at a named commit, and the refund, the graduations and the verifiable build as
-// checked on devnet. The curve was upgraded to version 1.4 on 19 Dec 2026 (#457), the two pools last on
+// checked on devnet. The curve was upgraded to version 1.5 on 27 Dec 2026 (#471), the two pools last on
 // 14 Dec 2026 (#414).
 describe("the time-gated single-use AMM example's card", () => {
   const card = cardFor(SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS);
@@ -155,18 +155,18 @@ describe("Pipeline UBC's card", () => {
   const card = theirs(UBC);
   const text = said(card);
 
-  it("names it, as MetalLegBob's universal bonding curve, checked again for version 1.4", () => {
+  it("names it, as MetalLegBob's universal bonding curve, checked again for version 1.5", () => {
     expect(card.title).toBe("Pipeline UBC, MetalLegBob's universal bonding curve");
-    expect(card.checked).toBe("19 Dec 2026");
+    expect(card.checked).toBe("28 Dec 2026");
   });
 
-  it("cites its README and its code at version 1.4's commit, and the upgrade to it", () => {
+  it("cites its README and its code at version 1.5's commit, and the upgrade to it", () => {
     const hrefs = card.sources.map((s) => s.href);
     expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/README.md`);
     expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/programs/bonding-curve/src/lib.rs`);
-    expect(hrefs.some((h) => h.includes("1b566a5") || h.includes("ec69344"))).toBe(false);
-    expect(card.sources.find((s) => s.href.includes("/tx/31wSib72"))?.label).toMatch(/the upgrade to version 1\.4, on 19 Dec 2026/);
-    expect(text).toMatch(/as it did to version 1\.4 on 19 Dec 2026/);
+    expect(hrefs.some((h) => h.includes("1b566a5") || h.includes("ec69344") || h.includes("aa953c9"))).toBe(false);
+    expect(card.sources.find((s) => s.href.includes("/tx/3yo9qeBf"))?.label).toMatch(/the upgrade to version 1\.5, on 27 Dec 2026/);
+    expect(text).toMatch(/as it did to version 1\.5 on 27 Dec 2026/);
   });
 
   it("no longer calls it closed source or its fees unreadable", () => {
@@ -188,15 +188,15 @@ describe("Pipeline UBC's card", () => {
     expect(card.sources.find((s) => s.href.includes("/tx/5oPU7P3Q"))?.label).toMatch(/TargetIsTransferHook/);
   });
 
-  it("states that an existing token's launch can be cancelled before it opens, its deposits going to the wallet its creator named (1.4)", () => {
-    expect(text).toMatch(/an existing token's launch can be cancelled for good until it opens, by the wallet its creator named, which takes every token deposited/i);
+  it("states that an existing token's launch can be cancelled before it opens, or past its deadline with nothing sold, its deposits going to the wallet its creator named (1.4, 1.5)", () => {
+    expect(text).toMatch(/an existing token's launch can be cancelled for good until it opens, or past its deadline if it sold nothing, by the wallet its creator named, which takes every token in the curve/i);
     expect(citesTx(card, "4p5i8KTe"), "a launch cancelled on devnet").toBe(true);
   });
 
   it("states the graduation checks: the whole seed into vaults the new market holds, priced as it arrived", () => {
     expect(text).toMatch(/took the whole seed into vaults the new market holds/);
     expect(text).toMatch(/the price of what reached them/);
-    expect(citesTx(card, "2pwXGp7r"), "a graduation under version 1.4").toBe(true);
+    expect(card.sources.some((s) => s.label.includes("a version 1.5 graduation")), "a graduation under version 1.5").toBe(true);
   });
 
   it("states the 3-day graduation window, the optional deadline and the refund at one rate, about the average price paid", () => {
@@ -222,17 +222,20 @@ describe("Pipeline UBC's card", () => {
     expect(card.sources.find((s) => s.href.includes("/tx/5A4W3QFL"))?.label).toMatch(/UnsafeExistingMint/);
   });
 
-  it("no longer says none of its markets could be traded: later launches are on their curves (#412)", () => {
+  it("warns that its curves launched before version 1.5 are stranded: no trade, graduation or refund (#471)", () => {
     expect(text).not.toMatch(/none of its markets could be traded/i);
-    expect(text).toMatch(/Its markets made before its upgrade of 25 Nov 2026 cannot be read by the current version/);
+    expect(text).toMatch(/Curves launched before version 1\.5, on 27 Dec 2026, can no longer be traded, graduated or redeemed/);
   });
 
-  it("states the optional launch fee falling to 0, its proceeds going into the graduated pool, or to the fee recipient past a deadline (1.4)", () => {
+  it("states the optional launch fee falling to 0, its proceeds going into the graduated pool, or staying in the curve for good past a deadline (1.5)", () => {
     expect(text).toMatch(/optional anti-sniper launch fee, at most 90%, falls in a straight line to 0/);
-    expect(text).toMatch(/goes into the graduated pool, or, if the curve refunds at its deadline, to its fee recipient/);
+    expect(text).toMatch(/goes into the graduated pool, or the refunds after a missed graduation; at a missed deadline it stays in the curve for good/);
+    expect(text).not.toMatch(/to its fee recipient/);
     expect(text).not.toMatch(/goes into the graduated pool, not to the creator/);
-    // Checked on devnet: a first redemption after a deadline, which fixed the pool at the quote raised, its launch fees and a gift left out.
+    // Checked on devnet: a first redemption after a deadline, which fixed the pool at the quote raised, its launch fees and a gift left out;
+    // and under 1.5 a claim past a deadline that paid the gift and left the launch fees in the curve (#471).
     expect(citesTx(card, "58QKrPLn"), "the redemption after a deadline").toBe(true);
+    expect(citesTx(card, "2PCKXqTy"), "the claim past a deadline under 1.5").toBe(true);
   });
 
   it("takes the fee and the default launch from its README's table", () => {
@@ -246,9 +249,11 @@ describe("Pipeline UBC's card", () => {
     for (const sig of ["22G1XLje", "2YLGmp9c", "2AC4i8ZJ", "31YemxmF"]) expect(citesTx(card, sig), sig).toBe(true);
   });
 
-  it("says whether the deployed program matches a verifiable build of version 1.4's commit", () => {
-    expect(text).toMatch(/Its source is published, at version 1\.4 \(commit aa953c9\), and the errors devnet reports point to that commit's lines/);
-    expect(text).toMatch(/not a verified build: a verifiable build of that commit does not give the bytes devnet runs/);
+  // Checked on 28 Dec 2026 (#471): solana-verify 0.5.2 of 9182bd2 with --arch v3, in the image its Cargo.toml
+  // pins (Solana 4.3.0), gave executable hash 2eca495a..., the program hash of devnet's ETrmUeg....
+  it("says whether the deployed program matches a verifiable build of version 1.5's commit: it does", () => {
+    expect(text).toMatch(/Its source is published, at version 1\.5 \(commit 9182bd2\), and it is a verified build: building that commit as its README says gives the bytes devnet runs/);
+    expect(text).not.toMatch(/not a verified build/);
   });
 
 });

@@ -462,15 +462,18 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     },
   },
   {
-    // Refunding launches (#274): those whose refunds opened, the first redemption made or not.
+    // Refunding launches (#274): those whose refunds opened, the first redemption made or not; never a
+    // stranded one, which nobody can redeem any more (#471). Every UBC curve recorded is of 1.4's layout,
+    // stranded since Pipeline UBC 1.5, so the recorded refunding one is left out.
     name: "feed-launch-refunding",
     path: "/?launch=refunding",
     status: 200,
     ready: async (page: Page) => {
       await expect(page.getByText(/^Showing [\d,]+ of [\d,]+ markets\./)).toBeVisible();
+      await expect(page.getByLabel("Launch")).toHaveValue("refunding");
       const markets = page.getByRole("region", { name: "Markets" });
-      await expect(markets.getByRole("row").filter({ hasText: short(LAUNCH_REFUNDING) }).getByRole("button", { name: /^Refunding$/ })).toBeVisible();
-      await expect(markets.getByRole("button", { name: /^Graduated$/ })).toHaveCount(0);
+      await expect(markets.getByRole("row").filter({ hasText: short(LAUNCH_REFUNDING) })).toHaveCount(0);
+      await expect(markets.getByRole("button", { name: /^(Graduated|Stranded)$/ })).toHaveCount(0);
     },
   },
   {
@@ -492,17 +495,26 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     },
   },
   {
-    // A refunding launch's page (#274): its rate per token, fixed by the first redemption, what was redeemed, and how to claim.
-    name: "market-launch-refunding",
+    // A stranded launch's page (#471): a curve of 1.4's layout, refunding when Pipeline UBC 1.5 stranded it. Its
+    // chip and Launch tab say it is stranded, its tab keeps the rate its first redemption fixed and what was
+    // redeemed but says nobody can redeem any more, and a panel takes the trade box's place.
+    name: "market-launch-stranded",
     path: `/markets/${LAUNCH_REFUNDING}`,
     status: 200,
     ready: async (page: Page) => {
+      await expect(page.getByRole("button", { name: /^Stranded$/ })).toBeVisible();
+      await expect(page.getByRole("region", { name: "This market cannot be traded" })).toContainText("written by an earlier version of Pipeline UBC");
+      await expect(page.getByRole("button", { name: "Switch the two sides" })).toHaveCount(0);
+      await expectNoTradePanel(page);
       await openTab(page, "Launch");
       const panel = page.getByRole("region", { name: "Launch", exact: true });
-      await expect(panel.getByText(/^Refunding Trading has stopped/)).toBeVisible();
+      await expect(panel.getByText(/^Stranded This curve was launched under Pipeline UBC 1\.4 or earlier/)).toBeVisible();
       await expect(panel.getByText(/ SOL per token$/)).toBeVisible();
       await expect(panel.getByText("Fixed for good by the first redemption: the quote shared out over the tokens the curve sold.")).toBeVisible();
-      await expect(panel.getByText(/^To claim, a holder calls the curve program's redeem/)).toBeVisible();
+      await expect(panel.getByText(/^Nobody can redeem any more/)).toBeVisible();
+      await expect(panel.getByText(/^To claim, a holder calls the curve program's redeem/)).toHaveCount(0);
+      await expect(panel.locator("[data-step]")).toHaveCount(0);
+      await expect(panel.getByRole("link", { name: /version 1\.4, the last that read this curve/ })).toBeVisible();
       await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/ });
     },
   },
