@@ -264,8 +264,8 @@ impl Env {
     /// - Both devnet reserves are priced by Pyth alone, so a Pyth price update is written at the
     ///   address their config names, its price and EMA price (klend's twap) both the saved one.
     ///
-    /// klend reads them at every refresh: 1.28.1 and later (mainnet runs 1.29.0 since slot
-    /// 487,055,247) always do, and 1.28.0 (devnet's) does at the lending market's refresh trigger of 0, which both
+    /// klend reads them at every refresh: 1.28.1 and later (mainnet runs 1.30.0 since slot
+    /// 488,191,752) always do, and 1.28.0 (devnet's) does at the lending market's refresh trigger of 0, which both
     /// dumps hold and this keeps, so no test leans on 1.28.0's skip of the oracle for a price
     /// saved recently enough, and the devnet build's tests refresh as they must once devnet runs
     /// 1.28.1 (#345).

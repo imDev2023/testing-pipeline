@@ -77,9 +77,9 @@ impl Row {
     fn figures(self) -> (u64, u64) {
         match self {
             Row::PipelineQuote => (16_057, 25_000),
-            Row::PipelineSwapNoRedeem => (30_670, 40_000),
+            Row::PipelineSwapNoRedeem => (30_672, 40_000),
             Row::PipelineSwapWithRedeem => (60_679, 80_000),
-            Row::PipelineResolveAccounts => (26_407, 35_000),
+            Row::PipelineResolveAccounts => (26_426, 35_000),
             Row::PipelineInitMarket => (61_524, 80_000),
             Row::PipelineSeedLiquidity => (116_104, 150_000),
             // CI's Linux build measures the hooked token's check a unit above the Mac's 5,673; the column
