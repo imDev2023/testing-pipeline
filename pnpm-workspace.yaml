@@ -22,22 +22,33 @@ allowBuilds:
   sharp: false
 
 # GHSA-37g9-w4hg-h9qr (#297): ws below 8.23.0 (7.x below 7.5.14, 6.x below 6.2.7, below 5.2.8) lets a
-# peer exhaust memory by flooding pings it never reads the pongs of. ws comes in through @solana/kit's
-# rpc-subscriptions-channel-websocket (^8.21.3, which the lock had at 8.22.2) and through wrangler's
-# miniflare, which pins 8.21.0 exactly; moving miniflare would move workerd off the one copy LuLu allows
-# (docs/toolchain.md). One override per major that has a patched release (#302), so a dependent is moved
-# to its own major's fix and never across a major: pnpm rewrites a range that admits a vulnerable ws of
-# that major, an open range such as `>=7` or `*` resolves to the latest ws as it would without them, and a
-# range from the fix up is left alone. Below 5.x no release is patched, so no override reaches it and the
-# daily audit (scripts/js-advisories.mjs) fails on one instead. `pnpm why` shows only what these resolved,
-# so remove them once the dependents' own manifests stop admitting a vulnerable ws:
+# peer exhaust memory by flooding pings it never reads the pongs of; and since #479, GHSA-rx28-c24h-x234,
+# GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525, four ways a peer's frames exhaust
+# memory, crash the process or block its event loop, fixed in 8.23.4, 7.5.16, 6.2.9 and 5.2.10. ws comes
+# in through @solana/kit's rpc-subscriptions-channel-websocket (^8.21.3, which uses it only where no
+# global WebSocket exists, as in neither Node 24 nor workerd) and through wrangler's miniflare, which pins
+# 8.21.0 exactly; moving miniflare would move workerd off the one copy LuLu allows (docs/toolchain.md).
+# One override per major that has a patched release (#302), so a dependent is moved to its own major's
+# fix and never across a major: pnpm rewrites a range that admits a vulnerable ws of that major (an open
+# range such as `>=7` or `*` to the latest 8.x, where it would resolve anyway), and a range from the fix
+# up is left alone. Below 5.x no release is patched, so no override reaches it and the daily audit
+# (scripts/js-advisories.mjs) fails on one instead. `pnpm why` shows only what these resolved, so remove
+# them once the dependents' own manifests stop admitting a vulnerable ws:
 # `pnpm view miniflare@<locked> dependencies.ws` and
-# `pnpm view @solana/rpc-subscriptions-channel-websocket@<locked> dependencies.ws` start at 8.23.0.
+# `pnpm view @solana/rpc-subscriptions-channel-websocket@<locked> dependencies.ws` start at 8.23.4.
 overrides:
-  "ws@>=8.0.0 <8.23.0": ^8.23.1
-  "ws@>=7.0.0 <7.5.14": ^7.5.14
-  "ws@>=6.0.0 <6.2.7": ^6.2.7
-  "ws@>=5.0.0 <5.2.8": ^5.2.8
+  "ws@>=8.0.0 <8.23.4": ^8.23.4
+  "ws@>=7.0.0 <7.5.16": ^7.5.16
+  "ws@>=6.0.0 <6.2.9": ^6.2.9
+  "ws@>=5.0.0 <5.2.10": ^5.2.10
+  # GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3 (#479): glob up to 15.0.4 and below 15.0.14 builds
+  # ignore patterns that leak the children they should skip; no 14.x release fixes them (14.0.9, the
+  # last, fixes only GHSA-c2rc-mfgr-7g6v and GHSA-hp5p-9wvv-f553). @opennextjs/cloudflare (^14.0.6, its
+  # latest 1.21.2 too) is the one dependent; it calls only `glob` and `globSync`, which 15.x keeps (15.0
+  # dropped the stream API and Node 18), so this one override crosses a major (BAR-55). Remove once
+  # `pnpm view @opennextjs/cloudflare@<locked> dependencies.glob` admits 15.0.14, or a 14.x release fixes
+  # both (then move within ^14).
+  "glob@>=14.0.0 <15.0.0": ^15.0.14
   # GHSA-6jpm-p5cq-9q44 (#300): terser below 5.51.3 copies an input source map's sourcesContent
   # into its output. @opennextjs/aws minifies through @node-minify/terser 10.x, which pins terser
   # 5.46.0 exactly (11.x, which takes 5.51.4, is outside aws's ^10.5.0), and vitest's vite takes
