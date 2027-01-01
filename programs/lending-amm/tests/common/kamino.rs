@@ -372,7 +372,7 @@ pub fn socialize_loss(
     )
 }
 
-/// Byte offsets in klend 1.28.0's accounts (1.28.1's and 1.29.0's are the same) that only the tests edit,
+/// Byte offsets in klend 1.28.0's accounts (1.28.1's, 1.29.0's and 1.30.0's are the same) that only the tests edit,
 /// read from the Rust structs and checked against the generated layouts of Kamino's
 /// MIT-licensed SDK (`@kamino-finance/klend-sdk`, as `scripts/kamino-devnet` pins it).
 pub mod klend_layout {
@@ -381,7 +381,7 @@ pub mod klend_layout {
     /// The lending market's `price_refresh_trigger_to_max_age_pct`: klend 1.28.0 (devnet's)
     /// reads a reserve's oracle at a refresh once its saved price is this share of its maximum
     /// age old; at 0, the value both dumps hold and the one the tests' refresh keeps, it reads
-    /// it at every refresh. klend 1.28.1 and later (mainnet runs 1.29.0 since slot 487,055,247)
+    /// it at every refresh. klend 1.28.1 and later (mainnet runs 1.30.0 since slot 488,191,752)
     /// read the oracle at every refresh and keep this byte as `reserved2`.
     pub const MARKET_PRICE_REFRESH_TRIGGER_PCT: usize = 125;
     /// A reserve's `last_update.slot` (u64) and `last_update.timestamp` (u32), from which klend
