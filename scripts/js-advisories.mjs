@@ -4,8 +4,8 @@
 // reason and the condition that ends it; an ignored advisory fails again once a patched release
 // covers the version the lock holds, and an ignore entry fails once nothing matches it.
 // The same file lists the known exceptions no audit can see (a package that bundles its own copy
-// of a vulnerable one); each names the version of its package it was checked against, and fails
-// when the lock moves that package, so the bundled copy is looked at again.
+// of a vulnerable one); each names the advisories that copy carries and the version of its package
+// it was checked against, and fails when the lock moves that package, so the copy is looked at again.
 //
 // Run: node scripts/js-advisories.mjs (GH_TOKEN or GITHUB_TOKEN, if set, authenticates the
 // advisory lookups). Tests: node --test scripts/js-advisories.test.mjs
@@ -147,12 +147,15 @@ function parseReport(lock, output) {
   return { report };
 }
 
+// The advisories an entry names: an ignore entry's one, or the list an exception carries.
+const advisoriesOf = (kind, entry) => (kind === 'ignore' ? entry.advisory : (entry.advisories ?? []).join(', '));
+
 function missingFields(kind, entry) {
   const label = kind === 'ignore' ? 'the ignore entry' : 'the exception';
   const fields = { reason: 'reason', until: 'until (the condition that ends it)' };
   return Object.entries(fields)
     .filter(([field]) => typeof entry[field] !== 'string' || entry[field].trim() === '')
-    .map(([, name]) => `${entry.lock}: ${label} for ${entry.advisory} in ${entry.package} has no ${name}`);
+    .map(([, name]) => `${entry.lock}: ${label} for ${advisoriesOf(kind, entry)} in ${entry.package} has no ${name}`);
 }
 
 // Audits each lock file and checks the result against the ignore list and the known exceptions.
@@ -163,6 +166,9 @@ export async function auditLocks({ config, locks, runAudit, advisory, lockedVers
   const problems = [
     ...config.ignore.flatMap((entry) => missingFields('ignore', entry)),
     ...config.exceptions.flatMap((entry) => missingFields('exception', entry)),
+    ...config.exceptions
+      .filter((entry) => !Array.isArray(entry.advisories) || entry.advisories.length === 0)
+      .map((entry) => `${entry.lock}: the exception for ${entry.vendors} in ${entry.package} names no advisories (a list of GHSA ids)`),
   ];
   const used = new Set();
   for (const lock of locks) {
@@ -210,7 +216,7 @@ export async function auditLocks({ config, locks, runAudit, advisory, lockedVers
     if (versions.length !== 1 || versions[0] !== exception.version) {
       problems.push(
         `${exception.lock}: ${exception.package} is at ${versions.join(', ') || 'no version'}, not ${exception.version}, ` +
-          `the version its exception for ${exception.advisory} (${exception.vendors}) was checked against: ` +
+          `the version its exception for ${advisoriesOf('exception', exception)} (${exception.vendors}) was checked against: ` +
           `drop the exception if this version meets its until, else check it and set its version`,
       );
     }
@@ -285,7 +291,7 @@ async function main() {
   const { problems } = await auditLocks({ config, locks, runAudit, advisory, lockedVersions });
   console.log(
     `Ignored: ${config.ignore.length} (${config.ignore.map((entry) => `${entry.advisory} in ${entry.package}`).join(', ') || 'none'}); ` +
-      `known exceptions: ${config.exceptions.length} (${config.exceptions.map((entry) => `${entry.advisory} in ${entry.vendors}`).join(', ') || 'none'})`,
+      `known exceptions: ${config.exceptions.length} (${config.exceptions.map((entry) => `${advisoriesOf('exception', entry)} in ${entry.vendors}`).join(', ') || 'none'})`,
   );
   if (problems.length > 0) {
     for (const problem of problems) console.error(`::error::${problem}`);

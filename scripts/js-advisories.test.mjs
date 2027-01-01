@@ -189,6 +189,7 @@ test('an ignore entry for a lock file that is not audited is a problem', async (
 });
 
 const WS = 'GHSA-37g9-w4hg-h9qr';
+const WS_FRAMES = 'GHSA-25qv-j4h4-x525';
 const cleanPnpmReport = () => pnpmReport([]);
 
 const nextException = (overrides = {}) => ({
@@ -196,9 +197,9 @@ const nextException = (overrides = {}) => ({
   package: 'next',
   version: '16.4.6',
   vendors: 'next/dist/compiled/ws',
-  advisory: WS,
+  advisories: [WS, WS_FRAMES],
   reason: 'Next bundles its own ws, which no lock or override reaches.',
-  until: 'A Next release that vendors ws >= 8.23.0.',
+  until: 'A Next release that vendors ws >= 8.23.4.',
   ...overrides,
 });
 
@@ -218,7 +219,7 @@ test('a known exception is a problem once the lock moves its package, so it is c
     versions: { [PNPM_LOCK]: { next: ['16.5.0'] } },
   });
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /pnpm-lock\.yaml: next is at 16\.5\.0, not 16\.4\.6, the version its exception for GHSA-37g9-w4hg-h9qr \(next\/dist\/compiled\/ws\) was checked against/);
+  assert.match(problems[0], /pnpm-lock\.yaml: next is at 16\.5\.0, not 16\.4\.6, the version its exception for GHSA-37g9-w4hg-h9qr, GHSA-25qv-j4h4-x525 \(next\/dist\/compiled\/ws\) was checked against/);
 });
 
 test('an ignore entry or exception without a reason or an end condition is a problem', async () => {
@@ -230,7 +231,19 @@ test('an ignore entry or exception without a reason or an end condition is a pro
   });
   assert.deepEqual(problems, [
     `${NPM_LOCK}: the ignore entry for ${BIGINT} in bigint-buffer has no reason`,
-    `${PNPM_LOCK}: the exception for ${WS} in next has no until (the condition that ends it)`,
+    `${PNPM_LOCK}: the exception for ${WS}, ${WS_FRAMES} in next has no until (the condition that ends it)`,
+  ]);
+});
+
+test('an exception that names no advisory is a problem, so what it covers is always written down', async () => {
+  const { problems } = await run({
+    reports: { [PNPM_LOCK]: cleanPnpmReport() },
+    config: { ignore: [], exceptions: [nextException({ advisories: [] }), nextException({ advisories: undefined, advisory: WS })] },
+    versions: { [PNPM_LOCK]: { next: ['16.4.6'] } },
+  });
+  assert.deepEqual(problems, [
+    `${PNPM_LOCK}: the exception for next/dist/compiled/ws in next names no advisories (a list of GHSA ids)`,
+    `${PNPM_LOCK}: the exception for next/dist/compiled/ws in next names no advisories (a list of GHSA ids)`,
   ]);
 });
 
